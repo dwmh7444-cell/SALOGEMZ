@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#090d10">
+<meta name="description" content="SALOGEMZ 3D horror exploration game">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>SALOGEMZ — 3D Horror</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050708;color:#eee;font-family:Tahoma,Arial,sans-serif;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+.panel{position:fixed;z-index:5;background:rgba(7,12,15,.88);border:1px solid #77818a;border-radius:12px;padding:20px;box-shadow:0 12px 50px #000b;backdrop-filter:blur(5px)}
+#menu{inset:0;display:flex;align-items:center;justify-content:flex-start;padding:5vw;background:linear-gradient(90deg,#030608df,#03060855),url('monster_reference.jpg') center/cover}
+#menuCard{width:min(390px,90vw);background:#080d10df;border:1px solid #657078;padding:28px;border-radius:8px}
+h1{letter-spacing:7px;font-size:34px;margin:0 0 22px;color:#d5dadd;text-shadow:0 0 16px #a9c5d5}
+button{font:inherit;color:#eee;background:#263239;border:1px solid #89969d;border-radius:6px;padding:12px 18px;cursor:pointer}
+button:active{background:#53616a} .mainBtn{display:block;width:100%;margin:12px 0;font-size:19px}
+#settings{display:none;position:fixed;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);width:min(430px,90vw)}
+.setting{margin:18px 0}.setting label{display:flex;justify-content:space-between;margin-bottom:8px}
+input[type=range]{width:100%;accent-color:#c6d1d6}
+#pause{display:none;position:fixed;z-index:7;inset:0;background:#0009;align-items:center;justify-content:center}
+#pause .panel{width:min(380px,90vw);text-align:center}
+#hud{display:none;position:fixed;inset:0;z-index:3;pointer-events:none}
+#cross{position:absolute;left:50%;top:50%;width:5px;height:5px;background:#fff;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 5px #000}
+#pauseBtn{position:absolute;top:15px;right:18px;width:48px;height:48px;border-radius:50%;font-size:20px;pointer-events:auto}
+#joystick{position:absolute;left:28px;bottom:25px;width:118px;height:118px;border:2px solid #ffffffaa;border-radius:50%;pointer-events:auto;background:#ffffff12}
+#stick{position:absolute;left:35px;top:35px;width:44px;height:44px;border:2px solid white;border-radius:50%;background:#ffffff44}
+#hookBtn{display:none;position:absolute;right:32px;bottom:34px;width:86px;height:86px;border-radius:50%;font-size:34px;pointer-events:auto}
+#lookArea{position:absolute;left:25%;right:0;top:0;bottom:0;pointer-events:auto}
+#interact{display:none;position:absolute;left:50%;top:59%;transform:translateX(-50%);pointer-events:auto;background:#d6dadd;color:#111;font-weight:bold}
+#hint{position:absolute;left:50%;top:66%;transform:translateX(-50%);color:white;text-shadow:0 2px 4px black;font-size:16px;white-space:nowrap}
+#toast{position:fixed;z-index:10;left:50%;top:15%;transform:translateX(-50%);background:#111d;padding:10px 20px;border:1px solid #89969d;border-radius:8px;display:none}
+#fade{position:fixed;z-index:20;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 2s}
+#titleCard{position:fixed;z-index:15;inset:0;background:#000;display:none;align-items:center;justify-content:center;font-size:clamp(30px,7vw,72px);letter-spacing:8px;color:#e5e8e9}
+#ending{display:none;position:fixed;z-index:16;inset:0;background:#000;align-items:center;justify-content:center;font-size:42px}
+.small{font-size:12px;color:#aab4b9;line-height:1.7}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="menu"><div id="menuCard"><h1>SALOGEMZ</h1><button class="mainBtn" id="start">بدأ</button><button class="mainBtn" id="openSettings">الإعدادات</button><p class="small">لعبة رعب واستكشاف ثلاثية الأبعاد — نسخة تجريبية قابلة للعب</p></div></div>
+<div id="settings" class="panel"><h2>الإعدادات</h2>
+<div class="setting"><label>إعدادات الصوت <b id="volVal">70</b></label><input id="volume" type="range" min="0" max="100" value="70"></div>
+<div class="setting"><label>الإضاءة <b id="lightVal">70</b></label><input id="light" type="range" min="0" max="100" value="70"></div>
+<button id="closeSettings">رجوع</button></div>
+<div id="hud"><div id="cross"></div><button id="pauseBtn">Ⅱ</button><div id="lookArea"></div><div id="joystick"><div id="stick"></div></div><button id="hookBtn">⌁</button><button id="interact">أخذ</button><div id="hint"></div></div>
+<div id="pause"><div class="panel"><h2>القائمة</h2><button class="mainBtn" id="resume">متابعة</button><button class="mainBtn" id="restart">إعادة المرحلة</button><button class="mainBtn" id="pauseSettings">الإعدادات</button><button class="mainBtn" id="exit">الخروج</button></div></div>
+<div id="toast"></div><div id="fade"></div><div id="titleCard">SALOGEMZ</div><div id="ending">النهاية</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+let scene,camera,renderer,clock,player,objects=[],colliders=[],phase=0,hasKey=false,hasBattery=false,carPowered=false,paused=false,started=false,monster=null,monsterActive=false,chaseStart=0,lightLevel=.7,volume=.7,crates=[],hookTarget=null,hookLine=null,joy={x:0,y:0},yaw=0,pitch=0,drag=null,moveSpeed=3.5,savePhase=0;
+const menu=$('menu'),hud=$('hud'),settings=$('settings'),pause=$('pause'),fade=$('fade'),title=$('titleCard'),ending=$('ending');
+function toast(t){$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',1800)}
+function setScene(){scene=new THREE.Scene();scene.background=new THREE.Color(0x090d10);scene.fog=new THREE.FogExp2(0x101518,.035);camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,180);camera.rotation.order='YXZ';renderer=new THREE.WebGLRenderer({antialias:false});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;$('game').appendChild(renderer.domElement);clock=new THREE.Clock();player=new THREE.Vector3(0,1.65,5);camera.position.copy(player)}
+function mat(c,rough=1,metal=0){return new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal})}
+function box(x,y,z,w,h,d,color,collide=true){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color,.92));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);objects.push(m);if(collide)colliders.push({x,z,w,d,top:y+h/2});return m}
+function cylinder(x,y,z,r,h,color){let m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,8),mat(color));m.position.set(x,y,z);scene.add(m);return m}
+function tunnel(length=90,width=9){box(0,-.25,-length/2,width,.5,length,0x393a36,false);box(-width/2,2.5,-length/2,.6,5,length,0x514d43);box(width/2,2.5,-length/2,.6,5,length,0x514d43);box(0,5,-length/2,width,.5,length,0x49463e);for(let z=0;z>-length;z-=5){box(-width/2+.35,2.4,z,.3,4.7,.3,0x373936,false);box(width/2-.35,2.4,z,.3,4.7,.3,0x373936,false)}for(let z=1;z>-length;z-=2){box(0,.05,z,.13,.12,.22,0x77756b,false);box(-.8,.12,z,.12,.24,.18,0x77756b,false);box(.8,.12,z,.12,.24,.18,0x77756b,false)}}
+function lightSetup(){scene.add(new THREE.HemisphereLight(0x9aa8ad,0x171311,.28+lightLevel*.55));let l=new THREE.PointLight(0xd5d0b8,1.3*lightLevel,25);l.position.set(0,3,2);scene.add(l)}
+function clearWorld(){while(scene.children.length>0)scene.remove(scene.children[0]);objects=[];colliders=[];crates=[];monster=null;monsterActive=false;hookTarget=null;hookLine=null;lightSetup()}
+function makeKeyRoom(){clearWorld();tunnel(75,12);for(let i=0;i<10;i++){let x=(i%2?1:-1)*(3.3+Math.random()*1.4),z=-8-Math.floor(i/2)*7;box(x,.55,z,1.5,1.1,1.3,0x60472e)}let key=cylinder(2.7,1.25,-15,.16,.08,0x777d80);key.rotation.x=Math.PI/2;key.userData={type:'key'};objects.push(key);let door=box(0,1.8,-65,4,3.6,.5,0x315b42);door.userData={type:'door'};objects.push(door);player.set(0,1.65,5);yaw=0;phase=1;toast('استكشف النفق وابحث عن المفتاح')}
+function makePuzzle(){clearWorld();tunnel(100,15); // wrecked train
+for(let i=0;i<4;i++){let car=box(-3,1.2,-22-i*5,3.2,2.4,5,0x555c5e);car.rotation.z=.05}
+let carBody=box(3,1.05,-33,3.4,1.8,6,0x4b514e);carBody.userData={type:'car'};objects.push(carBody);
+for(let i=0;i<3;i++){let c=box(-3+i*1.4,.55,-7,1.1+i*.25,1.1+i*.2,1.1,0x765238);c.userData={type:'crate'};crates.push(c);objects.push(c)}
+let battery=box(-3,4.0,-38,.55,.35,.9,0xa52320,false);battery.userData={type:'battery'};objects.push(battery);
+let hook=cylinder(0,1.2,-3,.2,.12,0x30373b);hook.userData={type:'hook'};objects.push(hook);
+let door=box(0,2,-82,5,4,.7,0x354f40);door.userData={type:'finaldoor'};objects.push(door);
+player.set(0,1.65,7);yaw=0;phase=2;toast('ابحث عن الخطاف والبطارية')}
+function makeChase(){clearWorld();tunnel(260,11);box(0,2.2,-128,8,4.4,3,0x514d46); // blocking boulder
+for(let z=-20;z>-245;z-=18){let r=box((Math.sin(z)*2),.5,z,1.1,1,1.2,0x655f54,false);r.userData.decor=true}
+let train=box(0,1.4,-249,7,2.8,9,0x62686a);train.userData.decor=true;
+player.set(0,1.65,8);yaw=0;phase=3;monsterActive=true;chaseStart=performance.now();makeMonster();toast('اهرب إلى نهاية النفق!')}
+function makeMonster(){let group=new THREE.Group();let body=new THREE.Mesh(new THREE.SphereGeometry(1.15,10,8),mat(0x42494b));body.scale.set(1.4,1.2,1);group.add(body);let head=new THREE.Mesh(new THREE.SphereGeometry(.72,12,10),mat(0x8a9091));head.position.set(0,.25,-.9);group.add(head);let eyeMat=new THREE.MeshBasicMaterial({color:0xf2f5ff});for(let x of [-.3,.3]){let e=new THREE.Mesh(new THREE.SphereGeometry(.14,8,8),eyeMat);e.position.set(x,.35,-1.48);group.add(e)}for(let i=0;i<8;i++){let leg=new THREE.Mesh(new THREE.CylinderGeometry(.06,.12,2.5,6),mat(0x202629));leg.position.set(Math.cos(i*Math.PI/4)*1.3,-.5,Math.sin(i*Math.PI/4)*.7);leg.rotation.z=Math.cos(i*Math.PI/4)*.8;group.add(leg)}group.position.set(0,2,-38);scene.add(group);monster=group}
+function showHud(on){hud.style.display=on?'block':'none'}
+function begin(){menu.style.display='none';settings.style.display='none';showHud(false);title.style.display='flex';title.style.opacity=0;let start=performance.now();function intro(t){let p=Math.min(1,(t-start)/10000);title.style.opacity=Math.sin(p*Math.PI);if(p<1)requestAnimationFrame(intro);else{title.style.display='none';showHud(true);makeKeyRoom();started=true}}requestAnimationFrame(intro)}
+function nearest(){let best=null,dist=2.5;for(let o of objects){if(!o.userData.type)continue;let d=o.position.distanceTo(camera.position);if(d<dist){dist=d;best=o}}return best}
+function interact(){let o=nearest();if(!o)return;if(o.userData.type==='key'){hasKey=true;scene.remove(o);toast('حصلت على المفتاح')}else if(o.userData.type==='door'||o.userData.type==='finaldoor'){if(phase===1&&hasKey){fade.style.opacity=1;setTimeout(()=>{makePuzzle();fade.style.opacity=0},1200)}else if(phase===2&&carPowered){fade.style.opacity=1;setTimeout(()=>{makeChase();fade.style.opacity=0},1200)}else toast('الباب مغلق')}else if(o.userData.type==='hook'){scene.remove(o);$('hookBtn').style.display='block';toast('حصلت على مسدس الخطاف')}else if(o.userData.type==='battery'){hasBattery=true;scene.remove(o);toast('حصلت على البطارية')}else if(o.userData.type==='car'){if(hasBattery){carPowered=true;toast('تم تشغيل السيارة! استعد...');setTimeout(()=>{toast('الوحش ظهر! اهرب!');monsterActive=true;if(!monster)makeMonster()},1600)}else toast('السيارة تحتاج إلى بطارية')}}
+function hook(){if(phase!==2)return;let target=crates.find(c=>c.visible&&c.position.distanceTo(camera.position)<13);if(target){let dir=new THREE.Vector3();camera.getWorldDirection(dir);let p=target.position.clone().lerp(camera.position,.28);target.position.copy(p);toast('سحب الصندوق');if(target.position.distanceTo(camera.position)<3){target.position.set(-3+(crates.indexOf(target))*1.4,.65,-17)} }else if(hasBattery)toast('البطارية معك؛ اقترب من السيارة');else toast('لا يوجد هدف ضمن مدى الخطاف')}
+function update(dt){if(!started||paused)return;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let v=forward.clone().multiplyScalar(-joy.y).add(right.multiplyScalar(joy.x));if(v.length()>0){v.normalize().multiplyScalar(moveSpeed*dt);player.add(v);if(phase===3){player.z=Math.min(player.z,8);player.z=Math.max(player.z,-247);player.x=Math.max(-4.5,Math.min(4.5,player.x))}else{player.x=Math.max(-5,Math.min(5,player.x));player.z=Math.max(-72,Math.min(8,player.z))}}
+camera.position.copy(player);camera.rotation.set(pitch,yaw,0);
+let o=nearest();let hint='';if(o){if(o.userData.type==='key')hint='أخذ';else if(o.userData.type==='door'||o.userData.type==='finaldoor')hint='فتح';else if(o.userData.type==='hook')hint='امسك';else if(o.userData.type==='battery')hint='أخذ';else if(o.userData.type==='car')hint='استخدم السيارة'}$('hint').textContent=hint;$('interact').style.display=hint?'block':'none';$('interact').textContent=hint||'';
+if(phase===2&&hasBattery&&player.distanceTo(new THREE.Vector3(3,1,-33))<4)toast('اقترب من مقدمة السيارة');
+if(monsterActive&&monster){let target=player.clone();target.y=2;let dir=target.clone().sub(monster.position).normalize();monster.position.add(dir.multiplyScalar((phase===3?3.5:1.8)*dt));monster.lookAt(player.x,2,player.z);if(monster.position.distanceTo(player)<2.2){if(phase===3){toast('أمسك بك الوحش!');setTimeout(()=>{makeChase()},1200)}else if(carPowered){monster.position.z=player.z-8}}}
+if(phase===3&&player.z<-242){monsterActive=false;showHud(false);ending.style.display='flex';setTimeout(()=>{ending.style.display='none';menu.style.display='flex';started=false;phase=0},10000)}
+}
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);update(dt);renderer.render(scene,camera)}
+$('start').onclick=begin;$('openSettings').onclick=()=>settings.style.display='block';$('closeSettings').onclick=()=>settings.style.display='none';
+$('volume').oninput=e=>{$('volVal').textContent=e.target.value;volume=e.target.value/100};$('light').oninput=e=>{$('lightVal').textContent=e.target.value;lightLevel=e.target.value/100;if(scene)scene.traverse(o=>{if(o.isLight&&o.type==='HemisphereLight')o.intensity=.28+lightLevel*.55})};
+$('interact').onclick=interact;$('hookBtn').onclick=hook;$('pauseBtn').onclick=()=>{paused=true;pause.style.display='flex'};$('resume').onclick=()=>{paused=false;pause.style.display='none'};$('restart').onclick=()=>{pause.style.display='none';paused=false;if(phase===1)makeKeyRoom();else if(phase===2)makePuzzle();else makeChase()};$('pauseSettings').onclick=()=>settings.style.display='block';$('exit').onclick=()=>{pause.style.display='none';showHud(false);menu.style.display='flex';paused=false;started=false};
+function joyStart(e){e.preventDefault();drag='joy';joyMove(e)}function joyMove(e){let r=$('joystick').getBoundingClientRect(),x=(e.clientX-r.left-r.width/2),y=(e.clientY-r.top-r.height/2),len=Math.hypot(x,y),max=38;if(len>max){x=x/len*max;y=y/len*max}joy.x=x/max;joy.y=y/max;$('stick').style.transform=`translate(${x}px,${y}px)`}
+$('joystick').addEventListener('pointerdown',e=>{ $('joystick').setPointerCapture(e.pointerId);joyStart(e)});$('joystick').addEventListener('pointermove',e=>{if(drag==='joy')joyMove(e)});$('joystick').addEventListener('pointerup',()=>{drag=null;joy={x:0,y:0};$('stick').style.transform='translate(0,0)'});
+$('lookArea').addEventListener('pointerdown',e=>{drag='look';$('lookArea').setPointerCapture(e.pointerId);lookX=e.clientX;lookY=e.clientY});let lookX=0,lookY=0;
+$('lookArea').addEventListener('pointermove',e=>{if(drag==='look'){let dx=e.clientX-lookX,dy=e.clientY-lookY;yaw-=dx*.006;pitch=Math.max(-1.25,Math.min(1.25,pitch-dy*.004));lookX=e.clientX;lookY=e.clientY}});$('lookArea').addEventListener('pointerup',()=>drag=null);
+window.addEventListener('keydown',e=>{if(e.key==='e'||e.key===' ')interact();if(e.key==='w')joy.y=-1;if(e.key==='s')joy.y=1;if(e.key==='a')joy.x=-1;if(e.key==='d')joy.x=1;if(e.key==='Escape'){$('pauseBtn').click()}});window.addEventListener('keyup',()=>joy={x:0,y:0});
+window.addEventListener('resize',()=>{if(!camera)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+setScene();makeKeyRoom();started=false;animate();
+})();
+</script>
+<script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{})); }</script>
+</body></html>
